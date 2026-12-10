@@ -13,6 +13,7 @@
       flex-direction: column;
       align-items: center;
       gap: 16px; /* Espaço entre cada imagem */
+      font-family: Arial, sans-serif;
     }
     img {
       max-width: 95%; /* Ajusta perfeitamente na tela do celular */
@@ -20,13 +21,63 @@
       border-radius: 8px;
       box-shadow: 0 4px 10px rgba(0,0,0,0.5);
     }
+    .aviso { color: #cccccc; text-align: center; padding: 40px 16px; }
   </style>
 </head>
 <body>
-  <img src="Promo1.jpeg" alt="Promoção 1">
-  <img src="Promo2.jpeg" alt="Promoção 2">
-  <img src="Promo4.jpeg" alt="Promoção 4">
-  <img src="Promo5.jpeg" alt="Promoção 5">
-  <img src="Promo6.jpeg" alt="Promoção 6">
+  <div id="aviso" class="aviso">Carregando promoções...</div>
+  <script>
+    // Ordem em que as categorias aparecem na página
+    var ORDEM = { mecanica: 0, eletrica: 1 };
+    var ROTULO = { mecanica: "mecânica", eletrica: "elétrica" };
+
+    // Data de hoje em São Paulo no formato AAAA-MM-DD
+    function hoje() {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    }
+
+    // Quantos dias existem entre duas datas AAAA-MM-DD
+    function diasEntre(a, b) {
+      var pa = a.split("-").map(Number), pb = b.split("-").map(Number);
+      return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 86400000);
+    }
+
+    // Vale hoje? O dia de início conta como o primeiro dia
+    function vigente(item, dataHoje) {
+      var d = diasEntre(item.inicio, dataHoje);
+      return d >= 0 && d < item.dias;
+    }
+
+    function montar(itens) {
+      var aviso = document.getElementById("aviso");
+      var dataHoje = hoje();
+      var ativos = itens.filter(function (i) { return vigente(i, dataHoje); });
+      // Mecânica antes de elétrica; promoção mais nova primeiro (a ordem das imagens é mantida)
+      ativos.sort(function (a, b) {
+        if (ORDEM[a.categoria] !== ORDEM[b.categoria]) return ORDEM[a.categoria] - ORDEM[b.categoria];
+        return a.inicio < b.inicio ? 1 : a.inicio > b.inicio ? -1 : 0;
+      });
+      if (ativos.length === 0) {
+        aviso.textContent = "Nenhuma promoção vigente no momento.";
+        return;
+      }
+      aviso.remove();
+      ativos.forEach(function (i) {
+        var img = document.createElement("img");
+        img.src = i.arquivo;
+        img.alt = "Promoção de " + (ROTULO[i.categoria] || i.categoria);
+        img.loading = "lazy";
+        document.body.appendChild(img);
+      });
+    }
+
+    // O parâmetro v evita pegar uma cópia velha do manifest (muda a cada minuto)
+    fetch("manifest.json?v=" + Math.floor(Date.now() / 60000))
+      .then(function (r) { return r.ok ? r.json() : { itens: [] }; })
+      .then(function (m) { montar(m.itens || []); })
+      .catch(function () {
+        document.getElementById("aviso").textContent = "Não foi possível carregar as promoções.";
+      });
+  </script>
 </body>
 </html>
